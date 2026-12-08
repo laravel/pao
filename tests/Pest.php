@@ -160,3 +160,10 @@ function decodeOutput(Process $process): mixed
 
     return $decoded;
 }
+
+dataset('runners', [
+    'phpunit' => ['phpunit', []],
+    'paratest' => ['paratest', ['--processes=2']],
+    'pest' => ['pest', []],
+    'pest parallel' => ['pest', ['--parallel', '--processes=2']],
+]);

@@ -8,6 +8,10 @@ use Pest\Plugins\Parallel\Paratest\WrapperRunner;
 use PHPUnit\Event\Code\TestMethod;
 use PHPUnit\Event\Code\Throwable;
 use PHPUnit\Event\Facade as EventFacade;
+use PHPUnit\Event\Test\AfterLastTestMethodErrored;
+use PHPUnit\Event\Test\AfterLastTestMethodFailed;
+use PHPUnit\Event\Test\BeforeFirstTestMethodErrored;
+use PHPUnit\Event\Test\BeforeFirstTestMethodFailed;
 use PHPUnit\Event\Test\Errored;
 use PHPUnit\Event\Test\Failed;
 use PHPUnit\Event\Test\Finished;
@@ -172,59 +176,14 @@ trait TestResultParsable
         $failureDetails = [];
 
         foreach ($testResult->testFailedEvents() as $event) {
-            $throwable = $event->throwable();
-            $message = trim($throwable->description());
-
-            if ($event instanceof Failed) {
-                $test = $event->test();
-                $file = $test->file();
-                $line = $test instanceof TestMethod ? $test->line() : 0;
-
-                [$file, $line] = $this->resolveTestLocation($file, $line, $throwable);
-
-                $failureDetails[] = $this->buildTestDetail(
-                    $test instanceof TestMethod ? $test->nameWithClass() : $test->id(),
-                    $file,
-                    $line,
-                    $message,
-                    $throwable,
-                );
-
-                continue;
-            }
-
-            [$file, $line] = $this->resolveTestLocation('', 0, $throwable);
-
-            $failureDetails[] = $this->buildTestDetail(
-                $event->testClassName().'::'.$event->calledMethod()->methodName(),
-                $file,
-                $line,
-                $message,
-                $throwable,
-            );
+            $failureDetails[] = $this->eventDetail($event, trim($event->throwable()->description()));
         }
 
         /** @var list<array{test: string, file: string, line: int, message: string, trace?: list<string>}> $errorDetails */
         $errorDetails = [];
 
         foreach ($testResult->testErroredEvents() as $event) {
-            if ($event instanceof Errored) {
-                $test = $event->test();
-                $throwable = $event->throwable();
-                $message = trim($throwable->message());
-                $file = $test->file();
-                $line = $test instanceof TestMethod ? $test->line() : 0;
-
-                [$file, $line] = $this->resolveTestLocation($file, $line, $throwable);
-
-                $errorDetails[] = $this->buildTestDetail(
-                    $test instanceof TestMethod ? $test->nameWithClass() : $test->id(),
-                    $file,
-                    $line,
-                    $message,
-                    $throwable,
-                );
-            }
+            $errorDetails[] = $this->eventDetail($event, trim($event->throwable()->message()));
         }
 
         /** @var array<string, mixed> $result */
@@ -302,6 +261,29 @@ trait TestResultParsable
         }
 
         return $result;
+    }
+
+    /**
+     * @return array{test: string, file: string, line: int, message: string, trace?: list<string>}
+     */
+    private function eventDetail(AfterLastTestMethodErrored|AfterLastTestMethodFailed|BeforeFirstTestMethodErrored|BeforeFirstTestMethodFailed|Errored|Failed $event, string $message): array
+    {
+        $throwable = $event->throwable();
+
+        if ($event instanceof Failed || $event instanceof Errored) {
+            $test = $event->test();
+            $name = $test instanceof TestMethod ? $test->nameWithClass() : $test->id();
+            $file = $test->file();
+            $line = $test instanceof TestMethod ? $test->line() : 0;
+        } else {
+            $name = $event->testClassName().'::'.$event->calledMethod()->methodName();
+            $file = '';
+            $line = 0;
+        }
+
+        [$file, $line] = $this->resolveTestLocation($file, $line, $throwable);
+
+        return $this->buildTestDetail($name, $file, $line, $message, $throwable);
     }
 
     /**
