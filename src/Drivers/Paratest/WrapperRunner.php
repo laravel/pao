@@ -82,16 +82,18 @@ final readonly class WrapperRunner implements RunnerInterface
 
         $mergedResult = $this->mergeTestResults($result, $testResultFiles);
 
-        if (Execution::running()) {
-            $driver = Execution::current()->driver;
+        $driver = Execution::running() ? Execution::current()->driver : null;
 
-            if ($driver instanceof Starter) {
-                $driver->testResult = $mergedResult;
-            }
+        if ($driver instanceof Starter) {
+            $driver->testResult = $mergedResult;
         }
 
         /** @var int $exitCode */
         $exitCode = $r->getMethod('complete')->invoke($runner, $result);
+
+        if ($driver instanceof Starter) {
+            $driver->recordExitCode($exitCode);
+        }
 
         return $exitCode;
     }
