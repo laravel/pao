@@ -25,7 +25,7 @@ final class Starter extends BaseStarter
     {
         $this->registerNullFilter();
         $this->startTimer();
-        $this->registerExecutionFinishedSubscriber();
+        $this->awaitExitCode();
         $this->silenceStdout();
 
         /** @var list<string> $serverArgv */

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Laravel\Pao\Drivers\Concerns;
 
 use Pest\Plugins\Parallel\Paratest\WrapperRunner;
+use PHPUnit\Event\Application\Finished as ApplicationFinished;
+use PHPUnit\Event\Application\FinishedSubscriber as ApplicationFinishedSubscriber;
 use PHPUnit\Event\Code\TestMethod;
 use PHPUnit\Event\Code\Throwable;
 use PHPUnit\Event\Facade as EventFacade;
@@ -22,6 +24,7 @@ use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TestRunner\TestResult\Issues\Issue;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Configuration\Registry as ConfigurationRegistry;
+use PHPUnit\TextUI\ShellExitCodeCalculator;
 
 /**
  * @internal
@@ -34,7 +37,21 @@ trait TestResultParsable
 
     public ?TestResult $testResult = null;
 
+    private ?int $exitCode = null;
+
+    private bool $awaitsExitCode = false;
+
     private bool $executionFinished = false;
+
+    public function recordExitCode(int $exitCode): void
+    {
+        $this->exitCode = $exitCode;
+    }
+
+    public function awaitExitCode(): void
+    {
+        $this->awaitsExitCode = true;
+    }
 
     protected function registerExecutionFinishedSubscriber(): void
     {
@@ -57,6 +74,30 @@ trait TestResultParsable
                     }
                 },
             );
+        } catch (\Throwable) {
+            //
+        }
+    }
+
+    protected function registerApplicationFinishedSubscriber(): void
+    {
+        try {
+            EventFacade::instance()->registerSubscriber(
+                new readonly class($this->recordExitCode(...)) implements ApplicationFinishedSubscriber
+                {
+                    /**
+                     * @param  \Closure(int): void  $recordExitCode
+                     */
+                    public function __construct(private \Closure $recordExitCode) {}
+
+                    public function notify(ApplicationFinished $event): void
+                    {
+                        ($this->recordExitCode)($event->shellExitCode());
+                    }
+                },
+            );
+
+            $this->awaitExitCode();
         } catch (\Throwable) {
             //
         }
@@ -118,6 +159,10 @@ trait TestResultParsable
             return null;
         }
 
+        if ($this->awaitsExitCode && $this->exitCode === null && $testResult->wasSuccessful()) {
+            return null;
+        }
+
         if ($testResult->numberOfTestsRun() > 0 || ProfileCollector::hasExecutionStarted()) {
             return $this->parseTestResult($testResult);
         }
@@ -164,7 +209,6 @@ trait TestResultParsable
         $risky = $testResult->numberOfTestsWithTestConsideredRiskyEvents();
         $ignoredByBaseline = $testResult->numberOfIssuesIgnoredByBaseline();
         $hasNoTests = $tests === 0;
-        $noTestsFoundAndFailsOnEmpty = $hasNoTests && $this->failsOnEmptyTestSuite();
 
         $durationMs = ProfileCollector::durationMs();
 
@@ -229,7 +273,7 @@ trait TestResultParsable
 
         /** @var array<string, mixed> $result */
         $result = [
-            'result' => $testResult->wasSuccessful() && ! $noTestsFoundAndFailsOnEmpty ? 'passed' : 'failed',
+            'result' => $this->passed($testResult) ? 'passed' : 'failed',
             'tests' => $tests,
             'passed' => $tests - $failedCount - $erroredCount - $skipped,
             'assertions' => $assertions,
@@ -357,12 +401,16 @@ trait TestResultParsable
         return str_contains($frame, '/vendor/') || str_contains($frame, '\\vendor\\');
     }
 
-    private function failsOnEmptyTestSuite(): bool
+    private function passed(TestResult $testResult): bool
     {
+        if ($this->exitCode !== null) {
+            return $this->exitCode === 0;
+        }
+
         try {
-            return ConfigurationRegistry::get()->failOnEmptyTestSuite();
+            return (new ShellExitCodeCalculator)->calculate(ConfigurationRegistry::get(), $testResult) === 0;
         } catch (\Throwable) {
-            return true;
+            return false;
         }
     }
 
