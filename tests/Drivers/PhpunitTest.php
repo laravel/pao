@@ -188,3 +188,11 @@ it('outputs normal phpunit output when no agent is detected', function (): void 
     expect($process->getOutput())->not->toContain('"result"')
         ->and($process->getOutput())->toContain('OK');
 });
+
+it('outputs normal phpunit output inside an infection mutant run', function (): void {
+    $process = runWith('phpunit', 'PassingTest', extraEnv: ['INFECTION' => '1']);
+
+    expect($process->getExitCode())->toBe(0)
+        ->and($process->getOutput())->not->toContain('"result"')
+        ->and($process->getOutput())->toContain('OK (');
+});

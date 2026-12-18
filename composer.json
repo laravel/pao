@@ -30,6 +30,7 @@
     },
     "require-dev": {
         "brianium/paratest": "^7.20.0",
+        "infection/infection": "^0.35.16",
         "laravel/pint": "^1.32.3",
         "orchestra/testbench": "^10.11.0 || ^11.3.0",
         "pestphp/pest": "^4.7.8 || ^5.2.1",
@@ -76,7 +77,8 @@
         "sort-packages": true,
         "preferred-install": "dist",
         "allow-plugins": {
-            "pestphp/pest-plugin": true
+            "pestphp/pest-plugin": true,
+            "infection/extension-installer": false
         }
     },
     "scripts": {

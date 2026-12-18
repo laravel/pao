@@ -47,6 +47,7 @@ final class Execution
         $binary = basename($argv[0] ?? '');
 
         $starter = match ($binary) {
+            'infection', 'infection.phar' => new Drivers\Infection\Starter,
             'paratest' => new Drivers\Paratest\Starter,
             'pest' => new Drivers\Pest\Starter,
             'phpstan', 'phpstan.phar' => new Drivers\Phpstan\Starter,

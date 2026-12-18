@@ -160,3 +160,34 @@ function decodeOutput(Process $process): mixed
 
     return $decoded;
 }
+
+/**
+ * @param  array<int, string>  $args
+ */
+function runInfection(array $args, bool $withAgent = true): Process
+{
+    $process = new Process(
+        command: [PHP_BINARY, '-d', 'auto_prepend_file=', 'vendor/bin/infection', ...$args],
+        cwd: dirname(__DIR__),
+        env: [...buildAgentEnvironment($withAgent), 'XDEBUG_MODE' => 'coverage', 'INFECTION_ALLOW_XDEBUG' => '1'],
+        timeout: 300,
+    );
+
+    $process->run();
+
+    return $process;
+}
+
+function coverageDriverAvailable(): bool
+{
+    static $available = null;
+
+    if ($available === null) {
+        $process = new Process([PHP_BINARY, '-r', "echo extension_loaded('pcov') || extension_loaded('xdebug') ? 1 : 0;"]);
+        $process->run();
+
+        $available = trim($process->getOutput()) === '1';
+    }
+
+    return $available;
+}
