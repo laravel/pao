@@ -1,0 +1,15 @@
+{
+    "$schema": "../../../../vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "logs": {
+        "json": "../../../../.phpunit.cache/infection/configured.json"
+    },
+    "mutators": {
+        "@default": true
+    },
+    "phpUnit": {
+        "configDir": "."
+    }
+}
