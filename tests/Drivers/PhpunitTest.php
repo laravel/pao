@@ -86,6 +86,20 @@ it('outputs json for warning tests', function (): void {
         ->and($output['warnings'])->toBe(1);
 });
 
+it('reports failure when warnings are configured to fail the run', function (): void {
+    $process = runWith('phpunit', 'WarningTest', extraArgs: ['--fail-on-warning']);
+
+    expect($process->getExitCode())->toBe(1)
+        ->and(decodeOutput($process)['result'])->toBe('failed');
+});
+
+it('reports success when an empty test suite is allowed', function (): void {
+    $process = runWith('phpunit', 'NoMatchingTest', extraArgs: ['--do-not-fail-on-empty-test-suite']);
+
+    expect($process->getExitCode())->toBe(0)
+        ->and(decodeOutput($process)['result'])->toBe('passed');
+});
+
 it('outputs json for notice tests', function (): void {
     $output = decodeOutput(runWith('phpunit', 'NoticeTest'));
 
