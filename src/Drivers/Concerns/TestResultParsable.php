@@ -22,6 +22,7 @@ use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TestRunner\TestResult\Issues\Issue;
 use PHPUnit\TestRunner\TestResult\TestResult;
 use PHPUnit\TextUI\Configuration\Registry as ConfigurationRegistry;
+use PHPUnit\TextUI\ShellExitCodeCalculator;
 
 /**
  * @internal
@@ -163,8 +164,6 @@ trait TestResultParsable
         $notices = $testResult->numberOfNotices();
         $risky = $testResult->numberOfTestsWithTestConsideredRiskyEvents();
         $ignoredByBaseline = $testResult->numberOfIssuesIgnoredByBaseline();
-        $hasNoTests = $tests === 0;
-        $noTestsFoundAndFailsOnEmpty = $hasNoTests && $this->failsOnEmptyTestSuite();
 
         $durationMs = ProfileCollector::durationMs();
 
@@ -229,14 +228,14 @@ trait TestResultParsable
 
         /** @var array<string, mixed> $result */
         $result = [
-            'result' => $testResult->wasSuccessful() && ! $noTestsFoundAndFailsOnEmpty ? 'passed' : 'failed',
+            'result' => $this->passed($testResult) ? 'passed' : 'failed',
             'tests' => $tests,
             'passed' => $tests - $failedCount - $erroredCount - $skipped,
             'assertions' => $assertions,
             'duration_ms' => $durationMs,
         ];
 
-        if ($hasNoTests) {
+        if ($tests === 0) {
             $result['raw'] = ['No tests found.'];
         }
 
@@ -357,12 +356,12 @@ trait TestResultParsable
         return str_contains($frame, '/vendor/') || str_contains($frame, '\\vendor\\');
     }
 
-    private function failsOnEmptyTestSuite(): bool
+    private function passed(TestResult $testResult): bool
     {
         try {
-            return ConfigurationRegistry::get()->failOnEmptyTestSuite();
+            return (new ShellExitCodeCalculator)->calculate(ConfigurationRegistry::get(), $testResult) === 0;
         } catch (\Throwable) {
-            return true;
+            return $testResult->numberOfTestsRun() > 0 && $testResult->wasSuccessful();
         }
     }
 
