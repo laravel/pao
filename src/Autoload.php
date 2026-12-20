@@ -19,6 +19,10 @@ if (filter_var($_SERVER['PAO_DISABLE'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
     return;
 }
 
+if (filter_var($_SERVER['INFECTION'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+    return;
+}
+
 $agent = AgentDetector::detect();
 
 if (! $agent->isAgent && ! filter_var($_SERVER['PAO_FORCE'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
