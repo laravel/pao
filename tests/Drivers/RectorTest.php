@@ -60,7 +60,7 @@ it('leaves non-process commands untouched', function (): void {
 
     expect($raw)->not->toContain('"tool":"rector"')
         ->and($raw)->not->toContain('--output-format')
-        ->and($raw)->toContain('Available commands');
+        ->and($raw)->toContain('list-rules');
 });
 
 it('passes through normal output without agent', function (): void {
