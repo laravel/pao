@@ -108,3 +108,37 @@ jobs:
 
     - name: Unit Tests
       run: composer test:unit
+
+  phpunit-13-5:
+    runs-on: ubuntu-latest
+
+    # Pest conflicts with PHPUnit > 13.4.7, so Pest runs from its own install
+    # while the PHPUnit and Paratest processes the tests start use 13.5.
+    name: PHPUnit 13.5 - Paratest 7.31.0 - P8.5
+
+    steps:
+
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      with:
+        php-version: '8.5'
+        extensions: dom, fileinfo, mbstring, zip
+        coverage: none
+
+    - name: Install Pest
+      run: |
+        composer update --prefer-stable --no-interaction --prefer-dist
+        mv vendor vendor-pest
+
+    - name: Install PHPUnit 13.5 and Paratest 7.31.0
+      run: |
+        jq '."require-dev" = {"brianium/paratest": "7.31.0"}' composer.json > composer-phpunit.json
+        COMPOSER=composer-phpunit.json composer update --prefer-stable --no-interaction --prefer-dist
+
+    - name: Exit Code Tests
+      run: php vendor-pest/bin/pest tests/Drivers/ExitCodeTest.php --filter '"(phpunit|paratest)" /'
