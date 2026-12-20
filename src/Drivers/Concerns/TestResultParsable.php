@@ -341,7 +341,10 @@ trait TestResultParsable
     private function passed(TestResult $testResult): bool
     {
         try {
-            return (new ShellExitCodeCalculator)->calculate(ConfigurationRegistry::get(), $testResult) === 0;
+            $calculate = new \ReflectionMethod(ShellExitCodeCalculator::class, 'calculate');
+            $arguments = [ConfigurationRegistry::get(), $testResult, false];
+
+            return $calculate->invokeArgs(new ShellExitCodeCalculator, array_slice($arguments, 0, $calculate->getNumberOfParameters())) === 0;
         } catch (\Throwable) {
             return $testResult->numberOfTestsRun() > 0 && $testResult->wasSuccessful();
         }
